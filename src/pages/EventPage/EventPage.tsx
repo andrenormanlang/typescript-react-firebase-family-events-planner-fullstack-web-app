@@ -11,6 +11,7 @@ import { auth } from '../../services/firebase';
 import { LocationOn } from '@mui/icons-material';
 import AddressMap from '../../helpers/AddressMap';
 import EventReview from '../../components/MUI/EventReview';
+import { FirebaseError } from 'firebase/app';
 
 const formatDateTime = (date: Date): string => {
     const months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -83,6 +84,11 @@ const EventPage = () => {
                         navigate('/404');
                     }
                 } catch (err) {
+                    // Events that aren't approved yet are closed for everyone but admins
+                    if (err instanceof FirebaseError && err.code === 'permission-denied') {
+                        navigate('/404');
+                        return;
+                    }
                     setError('An error occurred while fetching the event.');
                     console.error(err);
                 } finally {

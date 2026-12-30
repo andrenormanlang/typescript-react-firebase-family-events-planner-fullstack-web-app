@@ -31,6 +31,7 @@ import { Event } from '../../types/Event.types';
 import useAuth from '../../hooks/useAuth';
 import { RemoveCircleOutline } from '@mui/icons-material';
 import { geocodeByAddress, getLatLng } from 'react-places-autocomplete';
+import { uniqueFileName } from '../../helpers/uniqueFileName';
 
 const libraries: Libraries = ['places'];
 
@@ -123,7 +124,7 @@ const EventForm: React.FC = () => {
 
         try {
             if (selectedImage) {
-                const imageRef = ref(storage, `events/${selectedImage.name}`);
+                const imageRef = ref(storage, `events/${uniqueFileName(selectedImage)}`);
                 const uploadResult = await uploadBytes(imageRef, selectedImage);
                 imageUrl = await getDownloadURL(uploadResult.ref);
             }

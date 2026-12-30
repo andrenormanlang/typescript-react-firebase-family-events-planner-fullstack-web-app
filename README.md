@@ -1,6 +1,6 @@
 # "Funit!" Web Application
 
-<https://funit.netlify.app/?page=1/>
+<https://funit-andre.vercel.app/>
 
 ## Project Overview
 

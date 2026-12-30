@@ -6,6 +6,7 @@ import { db } from '../../services/firebase';
 import { collection, doc, setDoc } from 'firebase/firestore';
 import useAuth from '../../hooks/useAuth';
 import { useParams, useNavigate } from 'react-router-dom';
+import { getAuthor } from '../../helpers/getAuthor';
 
 // Zod schema for Topic data validation
 const topicSchema = z.object({
@@ -47,7 +48,7 @@ const NewTopicForm: React.FC<Props> = () => {
         const newTopicRef = doc(collection(db, 'forums', forumId, 'topics'));
         const newTopicData = {
             ...data,
-            authorId: signedInUserInfo.uid,
+            ...(await getAuthor(signedInUserInfo.uid)),
             createdAt: new Date(),
             updatedAt: new Date()
         };

@@ -1,0 +1,121 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function profile() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+
+    function isAdmin() {
+      return signedIn() && profile().isAdmin == true;
+    }
+
+    function text(value, max) {
+      return value is string && value.size() > 0 && value.size() <= max;
+    }
+
+    // The author shown next to a topic or post must be the person writing it.
+    function authorIsMe(data) {
+      let me = profile();
+      return data.authorId == request.auth.uid
+        && data.authorName == me.displayName
+        && data.authorPhotoURL == me.photoURL
+        && data.authorIsAdmin == (me.isAdmin == true);
+    }
+
+    // Names, email addresses and admin rights: only the person themselves and admins.
+    match /users/{uid} {
+      allow get: if signedIn() && request.auth.uid == uid;
+      allow list: if signedIn() && resource.data.uid == request.auth.uid;
+      allow read: if isAdmin();
+
+      allow create: if signedIn()
+        && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['createdAt', 'email', 'isAdmin', 'displayName', 'photoURL', 'uid', 'updatedAt'])
+        && request.resource.data.uid == uid
+        && request.resource.data.isAdmin == false
+        && text(request.resource.data.displayName, 100);
+
+      // Nobody can make themselves an admin: isAdmin is not in this list.
+      allow update: if signedIn()
+        && request.auth.uid == uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['email', 'displayName', 'photoURL', 'updatedAt'])
+        && text(request.resource.data.displayName, 100);
+
+      allow update, delete: if isAdmin();
+    }
+
+    // Everyone sees approved events. Only admins see, approve, change and delete the rest.
+    match /events/{eventId} {
+      allow get: if resource == null;
+      allow read: if resource.data.isApproved == true;
+      allow read: if isAdmin();
+
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['id', 'name', 'description', 'eventDateTime', 'address', 'ageGroup', 'category', 'email', 'website', 'imageUrl', 'isApproved', 'createdAt', 'location'])
+        && request.resource.data.id == eventId
+        && text(request.resource.data.name, 200)
+        && text(request.resource.data.description, 10000)
+        && request.resource.data.eventDateTime is timestamp
+        && (request.resource.data.isApproved == false || isAdmin());
+
+      allow update, delete: if isAdmin();
+    }
+
+    // Saved events belong to one person. Admins update the copy when an event changes.
+    match /savedEvents/{savedId} {
+      allow read, delete: if signedIn() && resource.data.userId == request.auth.uid;
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['userId', 'eventId', 'eventData'])
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.eventId is string;
+      allow read, update, delete: if isAdmin();
+    }
+
+    match /reviews/{reviewId} {
+      allow read: if true;
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['userId', 'eventId', 'text', 'rating', 'createdAt', 'userName', 'userPhotoURL'])
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.userName == profile().displayName
+        && request.resource.data.userPhotoURL == profile().photoURL
+        && request.resource.data.eventId is string
+        && text(request.resource.data.text, 5000)
+        && request.resource.data.rating is number
+        && request.resource.data.rating > 0
+        && request.resource.data.rating <= 5
+        && request.resource.data.createdAt == request.time;
+      allow delete: if isAdmin();
+    }
+
+    // The forum is for members. Admins manage forums and remove topics and posts.
+    match /forums/{forumId} {
+      allow read: if signedIn();
+      allow write: if isAdmin();
+
+      match /topics/{topicId} {
+        allow read: if signedIn();
+        allow create: if signedIn()
+          && request.resource.data.keys().hasOnly(['title', 'description', 'authorId', 'authorName', 'authorPhotoURL', 'authorIsAdmin', 'createdAt', 'updatedAt'])
+          && authorIsMe(request.resource.data)
+          && text(request.resource.data.title, 200)
+          && text(request.resource.data.description, 10000);
+        allow delete: if isAdmin();
+
+        match /posts/{postId} {
+          allow read: if signedIn();
+          allow create: if signedIn()
+            && request.resource.data.keys().hasOnly(['content', 'imageUrl', 'authorId', 'authorName', 'authorPhotoURL', 'authorIsAdmin', 'createdAt', 'updatedAt'])
+            && authorIsMe(request.resource.data)
+            && text(request.resource.data.content, 10000);
+          allow delete: if isAdmin();
+        }
+      }
+    }
+  }
+}

@@ -2,7 +2,7 @@ import { FormControl, InputLabel, Select, MenuItem, Box, Button } from '@mui/mat
 import { SelectChangeEvent } from '@mui/material/Select';
 import { Category, AgeGroup } from '../../types/Event.types'; // adjust import path as needed
 import { useEffect, useState } from 'react';
-import { collection, getDocs, orderBy, query } from 'firebase/firestore';
+import { collection, getDocs, orderBy, query, where } from 'firebase/firestore';
 import { db } from '../../services/firebase';
 
 export interface FilterChange {
@@ -20,7 +20,7 @@ interface FiltersProps {
 }
 
 const fetchUniqueMonths = async (): Promise<string[]> => {
-    const eventsQuery = query(collection(db, 'events'), orderBy('eventDateTime', 'asc'));
+    const eventsQuery = query(collection(db, 'events'), where('isApproved', '==', true), orderBy('eventDateTime', 'asc'));
     const querySnapshot = await getDocs(eventsQuery);
     const monthSet = new Set<string>();
 

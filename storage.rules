@@ -1,0 +1,39 @@
+rules_version = '2';
+
+service firebase.storage {
+  match /b/{bucket}/o {
+
+    function isSmallImage() {
+      return request.resource.size < 10 * 1024 * 1024
+        && request.resource.contentType.matches('image/.*');
+    }
+
+    // Uploading over an existing file also counts as "create".
+    function isNew() {
+      return resource == null;
+    }
+
+    // Files can be opened by their address, but nobody can list them.
+    match /events/{fileName} {
+      allow get: if true;
+      allow create: if request.auth != null && isNew() && isSmallImage();
+    }
+
+    match /forumImages/{fileName} {
+      allow get: if true;
+      allow create: if request.auth != null && isNew() && isSmallImage();
+    }
+
+    match /users/{uid}/{fileName} {
+      allow get: if true;
+      allow create, update: if request.auth != null && request.auth.uid == uid && isSmallImage();
+    }
+
+    // Used by the MindsMesh server for chat attachments. It uploads without a login,
+    // so this stays open for new files, but nobody can list, replace or delete them.
+    match /mindsmesh-attachments/{fileName} {
+      allow get: if true;
+      allow create: if isNew() && request.resource.size < 25 * 1024 * 1024;
+    }
+  }
+}

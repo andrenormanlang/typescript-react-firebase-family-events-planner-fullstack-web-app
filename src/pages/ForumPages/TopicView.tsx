@@ -1,11 +1,10 @@
 import { useState, useEffect } from 'react';
 import { NavLink, useParams } from 'react-router-dom';
-import { getDocs, doc as firestoreDoc, getDoc, doc, deleteDoc } from 'firebase/firestore';
-import { db, postsCol, topicsCol, usersCol } from '../../services/firebase';
-import { Post, PostWithUserInfo } from '../../types/Forum.types';
+import { getDocs, getDoc, doc, deleteDoc } from 'firebase/firestore';
+import { db, postsCol, topicsCol } from '../../services/firebase';
+import { Post } from '../../types/Forum.types';
 import { Box, Typography, Avatar, CircularProgress, Button, Container } from '@mui/material';
 import { useTheme } from '@mui/material/styles';
-import { UserInfo } from '../../types/User.types';
 import useAuth from '../../hooks/useAuth';
 import { format } from 'date-fns';
 import { Delete } from '@mui/icons-material';
@@ -13,14 +12,14 @@ import { Delete } from '@mui/icons-material';
 const TopicView = () => {
     const theme = useTheme();
     const { forumId, topicId } = useParams<{ forumId?: string; topicId?: string }>();
-    const [postsWithUserInfo, setPostsWithUserInfo] = useState<PostWithUserInfo[]>([]);
+    const [posts, setPosts] = useState<Post[]>([]);
     const [loading, setLoading] = useState(true);
     const { signedInUser } = useAuth();
     const [topicTitle, setTopicTitle] = useState('');
     const { signedInUserInfo } = useAuth();
 
     useEffect(() => {
-        const fetchPostsAndUsers = async () => {
+        const fetchPosts = async () => {
             setLoading(true);
 
             try {
@@ -30,25 +29,16 @@ const TopicView = () => {
                     .map((doc) => ({ ...(doc.data() as Post), id: doc.id })) // Map to Post objects with ids
                     .sort((a, b) => b.createdAt.toMillis() - a.createdAt.toMillis()); // Sort by createdAt in descending order
 
-                // Fetch user info for each post
-                const postsWithUserPromises = posts.map(async (postData) => {
-                    const userSnapshot = await getDoc(firestoreDoc(usersCol, postData.authorId));
-                    const userData = userSnapshot.data() as UserInfo;
-                    return { ...postData, author: userData }; // Combine post with user info
-                });
-
-                // Wait for all user info to be fetched and set state
-                const postsWithUserInfo = await Promise.all(postsWithUserPromises);
-                setPostsWithUserInfo(postsWithUserInfo);
+                setPosts(posts);
             } catch (error) {
-                console.error('Error fetching posts or user info:', error);
+                console.error('Error fetching posts:', error);
             }
 
             setLoading(false);
         };
 
         if (forumId && topicId) {
-            fetchPostsAndUsers();
+            fetchPosts();
         }
     }, [forumId, topicId]);
 
@@ -96,7 +86,7 @@ const TopicView = () => {
         if (confirmDelete) {
             try {
                 await deleteDoc(doc(db, `forums/${forumId}/topics/${topicId}/posts`, postId));
-                setPostsWithUserInfo((prevPosts) => prevPosts.filter((post) => post.id !== postId));
+                setPosts((prevPosts) => prevPosts.filter((post) => post.id !== postId));
                 alert('Post deleted successfully.');
             } catch (error) {
                 console.error('Error deleting post:', error);
@@ -119,7 +109,7 @@ const TopicView = () => {
                 {topicTitle}
             </Typography>
             {/* Use the same maxWidth as your EventGrid for consistency */}
-            {!postsWithUserInfo.length ? (
+            {!posts.length ? (
                 <Box>
                     <Typography variant="h6" align="center" sx={{ mt: 2 }}>
                         No posts in this topic yet. Be the first to create one!
@@ -161,7 +151,7 @@ const TopicView = () => {
                                 </NavLink>
                             )}
                         </Box>
-                        {postsWithUserInfo.map((post) => (
+                        {posts.map((post) => (
                             <Box
                                 key={post.id}
                                 sx={{
@@ -188,11 +178,11 @@ const TopicView = () => {
                                         maxWidth: '120px'
                                     }}
                                 >
-                                    <Avatar sx={{ width: theme.spacing(7), height: theme.spacing(7) }} src={post.author.photoURL} />
-                                    <Typography variant="subtitle2">{post.author.displayName}</Typography>
+                                    <Avatar sx={{ width: theme.spacing(7), height: theme.spacing(7) }} src={post.authorPhotoURL} />
+                                    <Typography variant="subtitle2">{post.authorName ?? 'FuNiT member'}</Typography>
 
-                                    <Typography variant="body2" color={post.author.isAdmin ? 'secondary' : 'textPrimary'}>
-                                        {post.author.isAdmin ? 'Admin' : 'Member'}
+                                    <Typography variant="body2" color={post.authorIsAdmin ? 'secondary' : 'textPrimary'}>
+                                        {post.authorIsAdmin ? 'Admin' : 'Member'}
                                     </Typography>
                                 </Box>
                                 <Box sx={{ flexGrow: 1, p: 2, backgroundColor: '#fff', width: '100%' }}>
