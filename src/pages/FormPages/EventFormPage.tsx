@@ -24,16 +24,13 @@ import { LocalizationProvider } from '@mui/x-date-pickers';
 import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
 import { db, eventsCol, storage } from '../../services/firebase';
 import { setDoc } from 'firebase/firestore';
-import { Libraries, useLoadScript } from '@react-google-maps/api';
-import PlacesAutocomplete from '../../helpers/PlacesAutoComplete';
-import AddressMap from '../../helpers/AddressMap';
+import AddressField from '../../helpers/AddressField';
+import { findAddress } from '../../helpers/findAddress';
+import useSyncSearch from '../../hooks/useSyncSearch';
 import { Event } from '../../types/Event.types';
 import useAuth from '../../hooks/useAuth';
 import { RemoveCircleOutline } from '@mui/icons-material';
-import { geocodeByAddress, getLatLng } from 'react-places-autocomplete';
 import { uniqueFileName } from '../../helpers/uniqueFileName';
-
-const libraries: Libraries = ['places'];
 
 const ageGroups = [
     '1-3 Years', // Toddlers
@@ -57,12 +54,6 @@ const categoryValues = [
     'Other'
 ] as const;
 
-interface MapCenter {
-    lat: number;
-    lng: number;
-}
-
-// Zod schema for event data validation
 const eventSchema = z.object({
     name: z.string().min(3, 'Please enter the event name'),
     description: z.string().min(10, 'Description must be at least 10 characters'),
@@ -82,6 +73,7 @@ const EventForm: React.FC = () => {
         control,
         handleSubmit,
         setValue,
+        setError,
         formState: { errors },
         reset
     } = useForm<EventData>({
@@ -93,46 +85,25 @@ const EventForm: React.FC = () => {
     const [isSubmitting, setIsSubmitting] = useState(false);
     // const [selectedCity, setSelectedCity] = useState('Copenhagen');
 
-    const { isLoaded } = useLoadScript({
-        googleMapsApiKey: import.meta.env.VITE_GEOCODE_API_KEY,
-        libraries
-    });
-
     const { signedInUserInfo } = useAuth();
-
-    const [mapCenter, setMapCenter] = useState<MapCenter | null>(null);
-
-    if (!isLoaded)
-        return (
-            <Box
-                display="flex"
-                justifyContent="center"
-                alignItems="center"
-                position="fixed"
-                top="60%"
-                left="50%"
-                style={{ transform: 'translate(-50%, -40%)' }}
-            >
-                <CircularProgress color="secondary" size={100} />
-            </Box>
-        );
+    const updateSearch = useSyncSearch();
 
     const onSubmit = async (data: EventData) => {
         setIsSubmitting(true);
         let imageUrl = '';
-        let location;
 
         try {
+            const found = await findAddress(data.address);
+            if (!found) {
+                setError('address', { message: 'Address not found. Try the street, number and city.' });
+                return;
+            }
+            const location = new GeoPoint(found.lat, found.lng);
+
             if (selectedImage) {
                 const imageRef = ref(storage, `events/${uniqueFileName(selectedImage)}`);
                 const uploadResult = await uploadBytes(imageRef, selectedImage);
                 imageUrl = await getDownloadURL(uploadResult.ref);
-            }
-
-            if (data.address) {
-                const geocodeResults = await geocodeByAddress(data.address);
-                const { lat, lng } = await getLatLng(geocodeResults[0]);
-                location = new GeoPoint(lat, lng);
             }
 
             const eventDateTime = data.eventDateTime ? new Date(data.eventDateTime) : new Date();
@@ -149,6 +120,7 @@ const EventForm: React.FC = () => {
             };
 
             await setDoc(docRef, eventData);
+            if (eventData.isApproved) await updateSearch();
 
             resetForm();
             alert('Event submitted successfully!');
@@ -187,16 +159,6 @@ const EventForm: React.FC = () => {
         // Optionally, if you want to reset the file input as well
         const fileInput = document.getElementById('image') as HTMLInputElement;
         if (fileInput) fileInput.value = '';
-    };
-
-    const handleAddressSelect = async (address: string) => {
-        try {
-            const results = await geocodeByAddress(address);
-            const { lat, lng } = await getLatLng(results[0]);
-            setMapCenter({ lat, lng });
-        } catch (error) {
-            console.error('Error getting location:', error);
-        }
     };
 
     errors;
@@ -266,21 +228,7 @@ const EventForm: React.FC = () => {
                                     control={control}
                                     defaultValue=""
                                     render={({ field }) => (
-                                        <>
-                                            <PlacesAutocomplete
-                                                value={field.value}
-                                                onChange={(value) => {
-                                                    field.onChange(value); // Notify react-hook-form of the change
-                                                    handleAddressSelect(value); // Update the map location
-                                                }}
-                                                error={!!errors.address}
-                                                helperText={errors.address?.message}
-                                                selectedCity={''} // You can provide a dynamic value if needed
-                                            />
-                                            {mapCenter && (
-                                                <AddressMap center={mapCenter} /> // Display the map here
-                                            )}
-                                        </>
+                                        <AddressField value={field.value} onChange={field.onChange} error={errors.address?.message} />
                                     )}
                                 />
 

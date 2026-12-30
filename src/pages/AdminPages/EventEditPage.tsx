@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { Timestamp, collection, doc, getDoc, getDocs, query, where, writeBatch } from 'firebase/firestore';
+import { GeoPoint, Timestamp, collection, doc, getDoc, getDocs, query, where, writeBatch } from 'firebase/firestore';
 import { storage } from '../../services/firebase';
 import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
 import { db } from '../../services/firebase';
@@ -26,8 +26,9 @@ import {
 } from '@mui/material';
 import { LocalizationProvider, DateTimePicker } from '@mui/x-date-pickers';
 import { AdapterDateFns } from '@mui/x-date-pickers/AdapterDateFns';
-import PlacesAutocomplete from '../../helpers/PlacesAutoComplete'; // Import your PlacesAutocomplete component
-import { useLoadScript } from '@react-google-maps/api';
+import AddressField from '../../helpers/AddressField';
+import { findAddress } from '../../helpers/findAddress';
+import useSyncSearch from '../../hooks/useSyncSearch';
 import { FirebaseError } from 'firebase/app';
 import { uniqueFileName } from '../../helpers/uniqueFileName';
 
@@ -55,12 +56,9 @@ const EventEditPage = () => {
     const [eventDate, setEventDate] = useState<Date | null>(null);
     const [isLoading, setIsLoading] = useState(false);
     const [error, setError] = useState('');
-    const [address, setAddress] = useState('');
-
-    const { isLoaded } = useLoadScript({
-        googleMapsApiKey: import.meta.env.VITE_GEOCODE_API_KEY, // Ensure this is correct
-        libraries: ['places']
-    });
+    const [savedAddress, setSavedAddress] = useState('');
+    const [addressError, setAddressError] = useState('');
+    const updateSearch = useSyncSearch();
 
     useEffect(() => {
         if (!id || !signedInUserInfo?.isAdmin) {
@@ -77,6 +75,7 @@ const EventEditPage = () => {
                     const eventData = { id: docSnap.id, ...docSnap.data() } as Event;
                     // console.log("Fetched address:", eventData.address);
                     setEvent(eventData);
+                    setSavedAddress(eventData.address);
                     setEventDate(eventData.eventDateTime.toDate());
                 } else {
                     navigate('/404');
@@ -90,13 +89,6 @@ const EventEditPage = () => {
 
         fetchEvent();
     }, [id, signedInUserInfo, navigate]);
-
-    useEffect(() => {
-        // Update address state when event data is fetched
-        if (event) {
-            setAddress(event.address);
-        }
-    }, [event]); // Dependency on event
 
     const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
         if (e.target.files) {
@@ -113,7 +105,7 @@ const EventEditPage = () => {
     };
 
     const handleAddressChange = (value: string) => {
-        setAddress(value);
+        setAddressError('');
         setEvent((prevEvent) => (prevEvent ? { ...prevEvent, address: value } : null));
     };
 
@@ -123,8 +115,19 @@ const EventEditPage = () => {
         setIsLoading(true);
 
         try {
+            let location = event.location;
+            if (event.address !== savedAddress) {
+                const found = await findAddress(event.address);
+                if (!found) {
+                    setAddressError('Address not found. Try the street, number and city.');
+                    return;
+                }
+                location = new GeoPoint(found.lat, found.lng);
+            }
+
             const updatedEvent = {
                 ...event,
+                ...(location && { location }),
                 eventDateTime: Timestamp.fromDate(eventDate),
                 updatedAt: Timestamp.fromDate(new Date())
             };
@@ -145,6 +148,7 @@ const EventEditPage = () => {
 
             // Commit the batch
             await batch.commit();
+            await updateSearch();
 
             alert('Event updated successfully!');
             navigate('/');
@@ -176,9 +180,6 @@ const EventEditPage = () => {
         );
     if (error) return <Alert severity="error">{error}</Alert>;
     if (!event) return <div>Loading event data...</div>; // Show loading state until event data is available
-    if (!isLoaded) {
-        return <div>Loading Addresses...</div>; // Display loading message until the script is loaded
-    }
 
     return (
         <LocalizationProvider dateAdapter={AdapterDateFns}>
@@ -231,16 +232,7 @@ const EventEditPage = () => {
                                             sx={{ mb: 2 }}
                                             // renderInput={(params) => <TextField {...params} fullWidth margin="normal" />}
                                         />
-                                        <Typography variant="body1" gutterBottom sx={{ mb: 0 }}>
-                                            Current Address: {event.address}
-                                        </Typography>
-                                        <PlacesAutocomplete
-                                            value={address}
-                                            onChange={handleAddressChange}
-                                            error={!!error}
-                                            helperText={error}
-                                            selectedCity={''}
-                                        />
+                                        <AddressField value={event.address} onChange={handleAddressChange} error={addressError} />
                                         <FormControl fullWidth margin="normal">
                                             <InputLabel>Age Group</InputLabel>
                                             <Select
