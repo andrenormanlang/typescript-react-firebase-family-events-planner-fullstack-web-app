@@ -1,51 +1,26 @@
-import { Box, CircularProgress } from '@mui/material';
-import { GoogleMap, MarkerF, useLoadScript } from '@react-google-maps/api';
+import { icon } from 'leaflet';
+import { MapContainer, Marker, TileLayer } from 'react-leaflet';
+import 'leaflet/dist/leaflet.css';
 import marker from '../assets/images/mapmarker.svg';
+import { Coordinates } from './findAddress';
 
-interface Center {
-    lat: number;
-    lng: number;
-}
+const markerIcon = icon({ iconUrl: marker, iconSize: [32, 32], iconAnchor: [16, 32] });
 
-interface Props {
-    center: Center;
-    icon?: string;
-}
-
-const AddressMap = ({ center }: Props) => {
-    const { isLoaded } = useLoadScript({
-        id: 'google-map-script',
-        googleMapsApiKey: import.meta.env.VITE_GEOCODE_API_KEY || ''
-    });
-
-    const containerStyle = {
-        width: '100%',
-        height: '400px'
-    };
-
-    if (!isLoaded)
-        return (
-            <Box
-                display="flex"
-                justifyContent="center"
-                alignItems="center"
-                minHeight="100vh" // This makes the Box take the full viewport height
-            >
-                <CircularProgress color="success" size={100} /> {/* Increase the size here */}
-            </Box>
-        );
-
-    return (
-        <GoogleMap mapContainerStyle={containerStyle} center={center} zoom={15}>
-            <MarkerF
-                position={center}
-                icon={{
-                    url: marker,
-                    scaledSize: new window.google.maps.Size(32, 32)
-                }}
-            />
-        </GoogleMap>
-    );
-};
+const AddressMap = ({ center }: { center: Coordinates }) => (
+    // The key draws the map again when the address changes. zIndex keeps it below menus and dialogs.
+    <MapContainer
+        key={`${center.lat},${center.lng}`}
+        center={center}
+        zoom={15}
+        scrollWheelZoom={false}
+        style={{ width: '100%', height: '400px', zIndex: 0 }}
+    >
+        <TileLayer
+            url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
+            attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+        />
+        <Marker position={center} icon={markerIcon} alt="Event location" />
+    </MapContainer>
+);
 
 export default AddressMap;

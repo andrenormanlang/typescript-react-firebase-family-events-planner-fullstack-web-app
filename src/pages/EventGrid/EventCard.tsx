@@ -12,6 +12,7 @@ import { deleteDoc, doc } from 'firebase/firestore';
 import { db } from '../../services/firebase';
 import { Delete, Edit } from '@mui/icons-material';
 import { formatDate } from '../../helpers/FormatDate';
+import useSyncSearch from '../../hooks/useSyncSearch';
 
 
 interface EventCardProps {
@@ -52,6 +53,8 @@ const EventCard: React.FC<EventCardProps> = ({ event, isSaved, isAdmin }) => {
 
     const [isClicked, setIsClicked] = useState(false);
 
+    const updateSearch = useSyncSearch();
+
     const handleCardClick = () => {
         setIsClicked(!isClicked);
         navigate(`/${event.id}`); // Use event.id or the appropriate identifier
@@ -66,7 +69,7 @@ const EventCard: React.FC<EventCardProps> = ({ event, isSaved, isAdmin }) => {
         e.stopPropagation(); // Prevents the card click event
         if (window.confirm('Are you sure you want to delete this event?')) {
             await deleteDoc(doc(db, 'events', event.id));
-            // Add additional logic if needed to update the UI or state
+            await updateSearch();
         }
     };
 

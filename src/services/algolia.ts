@@ -1,32 +1,10 @@
-import { User } from 'firebase/auth';
+import { auth } from './firebase';
 
-export const callSendCollectionToAlgolia = async (user: User) => {
-    if (!user) {
-        console.error('No authenticated user found!');
-        return;
-    }
-
-    try {
-        const idToken = await user.getIdToken();
-
-        // Replace with your actual Cloud Function endpoint
-        const cloudFunctionUrl = 'https://us-central1-fed22m-exjobb-funnit.cloudfunctions.net/sendCollectionToAlgolia';
-
-        const response = await fetch(cloudFunctionUrl, {
-            method: 'POST',
-            headers: {
-                Authorization: `Bearer ${idToken}`
-            }
-        });
-
-        if (!response.ok) {
-            throw new Error(`HTTP error! status: ${response.status}`);
-        }
-
-        console.log('Collection successfully sent to Algolia');
-        const responseData = await response.json();
-        return responseData;
-    } catch (error) {
-        console.error('Error calling sendCollectionToAlgolia:', error);
-    }
+// Call this after approving, changing or deleting an event, so the search shows the same events as the site.
+export const syncSearch = async (): Promise<number> => {
+    const token = await auth.currentUser?.getIdToken();
+    const response = await fetch('/api/sync-search', { method: 'POST', headers: { Authorization: `Bearer ${token}` } });
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(result.message ?? 'The search could not be updated.');
+    return result.events;
 };

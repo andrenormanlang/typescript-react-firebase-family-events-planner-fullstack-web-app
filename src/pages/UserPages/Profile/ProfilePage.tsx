@@ -1,10 +1,10 @@
 import { FirebaseError } from 'firebase/app';
 import { doc, serverTimestamp, updateDoc } from 'firebase/firestore';
-import { getDownloadURL, ref, uploadBytesResumable } from 'firebase/storage';
 import useAuth from '../../../hooks/useAuth';
 import { useRef, useState } from 'react';
 import { useForm, SubmitHandler } from 'react-hook-form';
-import { storage, usersCol } from '../../../services/firebase';
+import { usersCol } from '../../../services/firebase';
+import { uploadImage } from '../../../services/uploadImage';
 import { UserUpdate } from '../../../types/User.types';
 import {
     Box,
@@ -25,7 +25,7 @@ import { useSnackbar } from '../../../contexts/SnackBarProvider';
 
 const Profile = () => {
     const [isSubmitting, setIsSubmitting] = useState(false);
-    const [uploadProgress, setUploadProgress] = useState<number | null>(null);
+    const [isUploading, setIsUploading] = useState(false);
     const { showMessage } = useSnackbar();
 
     const {
@@ -74,28 +74,17 @@ const Profile = () => {
             if (data.photoFile.length) {
                 const photo = data.photoFile[0];
 
-                const fileRef = ref(storage, `users/${signedInUser.uid}/${photo.name}`);
-
-                const uploadTask = uploadBytesResumable(fileRef, photo);
-
-                uploadTask.on(
-                    'state_changed',
-                    (snapshot) => {
-                        setUploadProgress(Math.round((snapshot.bytesTransferred / snapshot.totalBytes) * 1000) / 10);
-                    },
-                    (error) => {
-                        showMessage(error.message);
-                    },
-                    async () => {
-                        setUploadProgress(null);
-                        resetField('photoFile');
-
-                        const photoUrl = await getDownloadURL(fileRef);
-                        await setPhotoUrl(photoUrl);
-                        await reloadUser();
-                        if (photoRef.current) photoRef.current = null;
-                    }
-                );
+                setIsUploading(true);
+                try {
+                    await setPhotoUrl(await uploadImage(photo, 'profile'));
+                    resetField('photoFile');
+                    await reloadUser();
+                    photoRef.current = null;
+                } catch (error) {
+                    showMessage((error as Error).message);
+                } finally {
+                    setIsUploading(false);
+                }
             }
 
             if (data.email && data.email !== signedInUserEmail) {
@@ -160,7 +149,7 @@ const Profile = () => {
                                 Update Profile
                             </Typography>
 
-                            {uploadProgress !== null && <LinearProgress variant="determinate" value={uploadProgress} />}
+                            {isUploading && <LinearProgress />}
 
                             <Box component="form" onSubmit={handleSubmit(onUpdateProfile)} noValidate>
                                 {/* Name Field */}
@@ -237,13 +226,8 @@ const Profile = () => {
                                                 <CameraAlt />
                                             </IconButton>
                                         </label>
-                                        {uploadProgress !== null ? (
-                                            <>
-                                                <LinearProgress variant="determinate" value={uploadProgress} sx={{ height: 15, mt: 2 }} />
-                                                <Typography variant="body2" color="textSecondary">
-                                                    {`${uploadProgress}%`}
-                                                </Typography>
-                                            </>
+                                        {isUploading ? (
+                                            <LinearProgress sx={{ height: 15, mt: 2 }} />
                                         ) : (
                                             photoRef.current &&
                                             photoRef.current.length > 0 && (

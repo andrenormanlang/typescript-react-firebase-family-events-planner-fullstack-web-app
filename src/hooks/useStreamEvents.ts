@@ -13,6 +13,9 @@ const searchClient = algoliasearch(import.meta.env.VITE_ALGOLIA_APP_ID, import.m
 // Create an index instance
 const index = searchClient.initIndex('events_index');
 
+// The date field gives dates like 2027-01-10
+const toDayString = (date: Date) => date.toLocaleDateString('sv-SE');
+
 interface Hit {
     objectID: string;
     category?: string;
@@ -38,10 +41,14 @@ const useStreamEvents = ({
     const { signedInUserInfo } = useAuth();
 
     useEffect(() => {
+        let stop: (() => void) | undefined;
+        let isCurrent = true;
+
         const fetchEvents = async () => {
             setIsLoading(true);
             try {
-                if (searchTerm) {
+                // Algolia only has approved events, so admins search the database itself
+                if (searchTerm && !signedInUserInfo?.isAdmin) {
                     let queryResults;
                     if (isDateSearch) {
                         // Ensure searchTerm is in a correct format or use a fallback
@@ -67,8 +74,6 @@ const useStreamEvents = ({
 
                     // Transform hits to include readable date format
                     const transformedHits = queryResults?.hits.map((hit: Hit) => {
-                        // Debugging
-                        console.log('hit.eventDateTime:', hit.eventDateTime);
                         let formattedDateString = '';
                         if (hit.eventDateTime && typeof hit.eventDateTime === 'object' && '_seconds' in hit.eventDateTime) {
                             // eslint-disable-next-line @typescript-eslint/ban-ts-comment
@@ -95,7 +100,7 @@ const useStreamEvents = ({
                         };
                     });
 
-                    setEvents(transformedHits || []);
+                    if (isCurrent) setEvents(transformedHits || []);
                 } else {
                     let q = query(collection(db, 'events'));
                     if (signedInUserInfo?.isAdmin) {
@@ -118,11 +123,19 @@ const useStreamEvents = ({
                         q = query(q, where('eventDateTime', '>=', startOfMonth), where('eventDateTime', '<=', endOfMonth));
                     }
 
-                    const unsubscribe = onSnapshot(q, (snapshot) => {
+                    stop = onSnapshot(q, (snapshot) => {
                         let fetchedEvents = snapshot.docs.map((doc) => ({
                             ...(doc.data() as AppEvent),
                             id: doc.id
                         }));
+
+                        if (searchTerm) {
+                            fetchedEvents = fetchedEvents.filter(({ name, eventDateTime }) =>
+                                isDateSearch
+                                    ? eventDateTime instanceof Timestamp && toDayString(eventDateTime.toDate()) === searchTerm
+                                    : name?.toLowerCase().includes(searchTerm.trim().toLowerCase())
+                            );
+                        }
 
                         if (cityFilter) {
                             fetchedEvents = fetchedEvents.filter((event) => {
@@ -133,10 +146,6 @@ const useStreamEvents = ({
 
                         setEvents(fetchedEvents);
                     });
-
-                    return () => {
-                        unsubscribe();
-                    };
                 }
             } catch (err) {
                 if (err instanceof Error) {
@@ -150,6 +159,11 @@ const useStreamEvents = ({
         };
 
         fetchEvents();
+
+        return () => {
+            isCurrent = false;
+            stop?.();
+        };
     }, [signedInUserInfo?.isAdmin, categoryFilter, ageGroupFilter, selectedMonth, cityFilter, isDateSearch, page, searchTerm]);
 
     return { events, isLoading, error };

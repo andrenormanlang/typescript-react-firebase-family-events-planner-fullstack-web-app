@@ -32,7 +32,7 @@ const AdminEventsListPage: React.FC = () => {
         if (searchTerm && !isLoading && !error && events.length > 0) {
             return (
                 <Typography variant="subtitle1" gutterBottom>
-                    {`There are ${events.length} events ${isDateSearch ? `on ${searchTerm}` : `with the term '${searchTerm}'`}`}
+                    {`Found ${events.length} ${events.length === 1 ? 'event' : 'events'} ${isDateSearch ? `on ${searchTerm}` : `with the term '${searchTerm}'`}`}
                 </Typography>
             );
         }
@@ -46,23 +46,8 @@ const AdminEventsListPage: React.FC = () => {
         if (error) {
             return <div>Error: {error}</div>;
         }
-        const eventCount = events.length;
-        const eventWord = eventCount === 1 ? 'event' : 'events'; // Singular or plural
-        const isOrAre = eventCount === 1 ? 'is' : 'are'; // Singular or plural verb
-        const onOrWith = isDateSearch ? 'on this date' : 'with this term'; // Context for search
-
-        if (eventCount === 0 && searchTerm) {
-            return (
-                <div>
-                    No {eventWord} {onOrWith}
-                </div>
-            );
-        } else if (eventCount === 1 && searchTerm) {
-            return (
-                <div>
-                    There {isOrAre} {eventCount} {eventWord} {onOrWith}
-                </div>
-            );
+        if (events.length === 0 && searchTerm) {
+            return <div>No events {isDateSearch ? 'on this date' : 'with this term'}</div>;
         }
         return <AdminEventsTable events={events} searchTerm={searchTerm} />;
     };

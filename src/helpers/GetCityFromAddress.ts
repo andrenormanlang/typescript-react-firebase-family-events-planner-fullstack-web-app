@@ -1,4 +1,2 @@
-export const GetCityFromAddress = (address = '') => {
-    const parts = address.split(', ');
-    return parts.length > 2 ? parts[2] : '';
-};
+// Addresses end with the city and the country: "Carlsgatan 12, Malmö, Sweden"
+export const GetCityFromAddress = (address = '') => address.split(', ').slice(-2, -1)[0] ?? '';

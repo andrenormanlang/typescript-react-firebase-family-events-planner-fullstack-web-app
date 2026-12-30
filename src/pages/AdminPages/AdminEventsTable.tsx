@@ -8,21 +8,23 @@ import { IconButton, Switch } from '@mui/material';
 import { db } from '../../services/firebase';
 import { Delete } from '@mui/icons-material';
 import { highlightUtils } from '../../helpers/HighLightUtils';
+import useSyncSearch from '../../hooks/useSyncSearch';
 
 const AdminEventsTable = ({ events, searchTerm }: { events: AppEvent[]; searchTerm: string }) => {
+    const updateSearch = useSyncSearch();
+
     const handleApproval = async (eventId: string, isCurrentlyApproved: boolean) => {
         const eventDocRef = doc(db, 'events', eventId as string);
         await updateDoc(eventDocRef, {
             isApproved: !isCurrentlyApproved
         });
+        await updateSearch();
     };
-
-    console.log('events', events);
 
     const handleDeleteEvent = async (eventId: string) => {
         if (window.confirm('Are you sure you want to delete this event?')) {
             await deleteDoc(doc(db, 'events', eventId));
-            // Add logic to update the table or state
+            await updateSearch();
         }
     };
     const columns = [
