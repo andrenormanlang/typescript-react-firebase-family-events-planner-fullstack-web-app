@@ -2,15 +2,14 @@ import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { TextField, Button, Box, CircularProgress, Avatar, Typography } from '@mui/material';
-import { db, storage } from '../../services/firebase';
+import { db } from '../../services/firebase';
 import { doc, setDoc, collection } from 'firebase/firestore';
 import useAuth from '../../hooks/useAuth';
 
 import { useState, useEffect } from 'react';
-import { getDownloadURL, ref, uploadBytes } from 'firebase/storage';
 import { useNavigate, useParams } from 'react-router-dom';
 import { getAuthor } from '../../helpers/getAuthor';
-import { uniqueFileName } from '../../helpers/uniqueFileName';
+import { uploadImage } from '../../services/uploadImage';
 
 // Zod schema for Post data validation
 const postSchema = z.object({
@@ -60,9 +59,7 @@ const NewPostForm: React.FC<Props> = () => {
 
             // Only attempt to upload if a file is selected
             if (selectedImage) {
-                const imageRef = ref(storage, `forumImages/${uniqueFileName(selectedImage)}`);
-                const uploadResult = await uploadBytes(imageRef, selectedImage);
-                imageUrl = await getDownloadURL(uploadResult.ref);
+                imageUrl = await uploadImage(selectedImage, 'forum');
             }
 
             const newPostRef = doc(collection(db, 'forums', forumId, 'topics', topicId, 'posts'));

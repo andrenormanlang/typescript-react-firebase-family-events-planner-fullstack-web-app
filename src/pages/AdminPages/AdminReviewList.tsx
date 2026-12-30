@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import AdminEventsTable from './AdminEventsTable';
 import useStreamEvents from '../../hooks/useStreamEvents';
-import MovePastEvents from './MovePastEvents';
 import Search from '../../components/MUI/Search';
 import { Box, CircularProgress, Container, Typography } from '@mui/material';
 import { useSearchParams } from 'react-router-dom';
@@ -60,7 +59,6 @@ const AdminEventsListPage: React.FC = () => {
             </Typography>
             <Search onSearch={handleSearch} placeholder={isDateSearch ? 'Search by date...' : 'Search events...'} />
             {renderSearchResultsMessage()}
-            {!searchTerm && <MovePastEvents events={events} />}
             <Box mt={2}>
                 {' '}
                 {/* Set the top margin here */}

@@ -1,30 +1,13 @@
-// Copies the approved events to Algolia, so visitors can search them.
-// Only admins can start it. Firestore checks the login token and the security rules.
+import { FIRESTORE, getMember, reply } from './_member.js';
 
-const PROJECT = process.env.VITE_FIREBASE_PROJECT_ID;
+// Copies the approved events to Algolia, so visitors can search them.
+// Only admins can start it.
+
 const APP_ID = process.env.VITE_ALGOLIA_APP_ID;
 const WRITE_KEY = process.env.ALGOLIA_WRITE_API_KEY;
-const FIRESTORE = `https://firestore.googleapis.com/v1/projects/${PROJECT}/databases/(default)/documents`;
 
 type Value = { stringValue?: string; timestampValue?: string; booleanValue?: boolean };
 type Doc = { name: string; fields: Record<string, Value> };
-
-const reply = (status: number, body: object) => Response.json(body, { status });
-
-const isAdmin = async (token: string) => {
-    let uid: string | undefined;
-    try {
-        uid = JSON.parse(Buffer.from(token.split('.')[1], 'base64url').toString()).user_id;
-    } catch {
-        return false;
-    }
-    if (!uid) return false;
-
-    // A false or expired token is refused by Firestore here
-    const response = await fetch(`${FIRESTORE}/users/${encodeURIComponent(uid)}`, { headers: { Authorization: `Bearer ${token}` } });
-    if (!response.ok) return false;
-    return ((await response.json()) as Doc).fields?.isAdmin?.booleanValue === true;
-};
 
 const approvedEvents = async () => {
     const response = await fetch(`${FIRESTORE}:runQuery`, {
@@ -66,8 +49,7 @@ const algolia = async (method: string, path: string, body: object) => {
 };
 
 export async function POST(request: Request) {
-    const token = request.headers.get('authorization')?.replace(/^Bearer /, '');
-    if (!token || !(await isAdmin(token))) return reply(403, { message: 'Only admins can update the search.' });
+    if (!(await getMember(request))?.isAdmin) return reply(403, { message: 'Only admins can update the search.' });
     if (!APP_ID || !WRITE_KEY) return reply(500, { message: 'The Algolia keys are missing.' });
 
     try {

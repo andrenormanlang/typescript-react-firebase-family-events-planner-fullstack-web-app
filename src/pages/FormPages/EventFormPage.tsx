@@ -21,8 +21,7 @@ import {
 import { DesktopDateTimePicker } from '@mui/x-date-pickers';
 import { AdapterDateFns } from '@mui/x-date-pickers/AdapterDateFns';
 import { LocalizationProvider } from '@mui/x-date-pickers';
-import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
-import { db, eventsCol, storage } from '../../services/firebase';
+import { db, eventsCol } from '../../services/firebase';
 import { setDoc } from 'firebase/firestore';
 import AddressField from '../../helpers/AddressField';
 import { findAddress } from '../../helpers/findAddress';
@@ -30,7 +29,7 @@ import useSyncSearch from '../../hooks/useSyncSearch';
 import { Event } from '../../types/Event.types';
 import useAuth from '../../hooks/useAuth';
 import { RemoveCircleOutline } from '@mui/icons-material';
-import { uniqueFileName } from '../../helpers/uniqueFileName';
+import { uploadImage } from '../../services/uploadImage';
 
 const ageGroups = [
     '1-3 Years', // Toddlers
@@ -101,9 +100,7 @@ const EventForm: React.FC = () => {
             const location = new GeoPoint(found.lat, found.lng);
 
             if (selectedImage) {
-                const imageRef = ref(storage, `events/${uniqueFileName(selectedImage)}`);
-                const uploadResult = await uploadBytes(imageRef, selectedImage);
-                imageUrl = await getDownloadURL(uploadResult.ref);
+                imageUrl = await uploadImage(selectedImage, 'event');
             }
 
             const eventDateTime = data.eventDateTime ? new Date(data.eventDateTime) : new Date();
@@ -126,7 +123,7 @@ const EventForm: React.FC = () => {
             alert('Event submitted successfully!');
         } catch (error) {
             console.error('Error submitting event:', error);
-            alert('Error submitting event.');
+            alert(`Error submitting event. ${error instanceof Error ? error.message : ''}`);
         } finally {
             setIsSubmitting(false);
         }

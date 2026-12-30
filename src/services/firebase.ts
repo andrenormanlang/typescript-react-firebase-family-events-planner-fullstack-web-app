@@ -1,7 +1,6 @@
 import { initializeApp } from 'firebase/app';
 import { getAuth } from 'firebase/auth';
 import { CollectionReference, collection, DocumentData, getFirestore } from 'firebase/firestore';
-import { getStorage } from 'firebase/storage';
 import { Event } from '../types/Event.types';
 import { UserInfo } from '../types/User.types';
 import { SavedEvent } from '../types/SavedEvent.types';
@@ -25,9 +24,6 @@ export const auth = getAuth(app);
 
 // Get Firestore instance
 export const db = getFirestore(app);
-
-// Get Storage instance
-export const storage = getStorage(app);
 
 // A helper to add the type to the db responses
 const createCollection = <T = DocumentData>(collectionName: string): CollectionReference<T> => {

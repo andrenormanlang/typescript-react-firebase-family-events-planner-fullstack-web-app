@@ -1,8 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { GeoPoint, Timestamp, collection, doc, getDoc, getDocs, query, where, writeBatch } from 'firebase/firestore';
-import { storage } from '../../services/firebase';
-import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
 import { db } from '../../services/firebase';
 import { Categories, Event } from '../../types/Event.types';
 import useAuth from '../../hooks/useAuth';
@@ -30,7 +28,7 @@ import AddressField from '../../helpers/AddressField';
 import { findAddress } from '../../helpers/findAddress';
 import useSyncSearch from '../../hooks/useSyncSearch';
 import { FirebaseError } from 'firebase/app';
-import { uniqueFileName } from '../../helpers/uniqueFileName';
+import { uploadImage } from '../../services/uploadImage';
 
 // Age Groups and Category values
 const ageGroups = ['1-3 Years', '4-6 Years', '7-9 Years', '7-12 Years', '10-12 Years', 'All Ages'];
@@ -96,11 +94,14 @@ const EventEditPage = () => {
             if (!file) return;
 
             setIsLoading(true);
-            const fileRef = ref(storage, 'events/' + uniqueFileName(file));
-            await uploadBytes(fileRef, file);
-            const newImageUrl = await getDownloadURL(fileRef);
-            setEvent((prevEvent) => (prevEvent ? { ...prevEvent, imageUrl: newImageUrl } : null));
-            setIsLoading(false);
+            try {
+                const imageUrl = await uploadImage(file, 'event');
+                setEvent((prevEvent) => (prevEvent ? { ...prevEvent, imageUrl } : null));
+            } catch (err) {
+                alert((err as Error).message);
+            } finally {
+                setIsLoading(false);
+            }
         }
     };
 
