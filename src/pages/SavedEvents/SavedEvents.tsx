@@ -24,6 +24,7 @@ import Pagination from '../../components/MUI/Pagination';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useSnackbar } from '../../contexts/SnackBarProvider';
 import useAuth from '../../hooks/useAuth';
+import { FirebaseError } from 'firebase/app';
 
 const SavedEvents = () => {
     const [savedEvents, setSavedEvents] = useState<SavedEvent[]>([]);
@@ -67,6 +68,10 @@ const SavedEvents = () => {
                                 } else {
                                     return null;
                                 }
+                            }).catch((error) => {
+                                // Events that are no longer approved are closed, so leave them out
+                                if (error instanceof FirebaseError && error.code === 'permission-denied') return null;
+                                throw error;
                             });
                         });
 

@@ -2,11 +2,10 @@ import { useEffect, useState } from 'react';
 import { NavLink, useParams } from 'react-router-dom';
 import { getDoc, getDocs, doc, deleteDoc } from 'firebase/firestore';
 import { DataGrid, GridColDef } from '@mui/x-data-grid';
-import { db, forumsCol, postsCol, topicsCol, usersCol } from '../../services/firebase';
+import { db, forumsCol, postsCol, topicsCol } from '../../services/firebase';
 import { Button, Box, Typography, Avatar, IconButton } from '@mui/material';
 import { Forum, Post, Topic } from '../../types/Forum.types';
 import useAuth from '../../hooks/useAuth';
-import { UserInfo } from '../../types/User.types';
 import { useTheme } from '@mui/material/styles';
 import { getRelativeTime } from '../../helpers/getRelativeTime';
 import { Delete } from '@mui/icons-material';
@@ -16,7 +15,6 @@ const TopicList = () => {
     const { forumId } = useParams<{ forumId?: string }>();
     const [forum, setForum] = useState<Forum | null>(null);
     const [topics, setTopics] = useState<Topic[]>([]);
-    const [usersInfo, setUsersInfo] = useState<Record<string, UserInfo>>({});
 
     const [isLoading, setIsLoading] = useState(true);
     const { signedInUserInfo } = useAuth();
@@ -39,7 +37,6 @@ const TopicList = () => {
                 // Fetch topics
                 const topicsSnapshot = await getDocs(topicsCol(forumId));
                 const topicsData: Topic[] = [];
-                const usersInfoTemp: Record<string, UserInfo> = {};
                 const postCountsTemp: Record<string, number> = {};
                 const lastPostTimesTemp: Record<string, Date> = {};
                 const voiceCountsTemp: Record<string, number> = {};
@@ -50,16 +47,6 @@ const TopicList = () => {
                     // @ts-ignore
                     const topic = { id: topicDoc.id, ...(topicDoc.data() as Topic) };
                     topicsData.push(topic);
-
-                    // Fetch user info if not already present
-                    if (!usersInfoTemp[topic.authorId]) {
-                        const userDoc = await getDoc(doc(usersCol, topic.authorId));
-                        if (userDoc.exists()) {
-                            usersInfoTemp[topic.authorId] = userDoc.data() as UserInfo;
-                        } else {
-                            usersInfoTemp[topic.authorId] = { displayName: 'Unknown', photoURL: '', uid: topic.authorId } as UserInfo; // Replace with actual defaults
-                        }
-                    }
 
                     // Fetch posts for the topic
                     const postsSnapshot = await getDocs(postsCol(forumId, topic.id));
@@ -79,14 +66,12 @@ const TopicList = () => {
 
                 const enrichedTopics = topicsData.map((topic) => ({
                     ...topic,
-                    author: usersInfoTemp[topic.authorId],
                     createdAt: getRelativeTime(topic.createdAt.toDate()),
                     postCount: postCountsTemp[topic.id],
                     voiceCount: voiceCountsTemp[topic.id],
                     lastPostTime: lastPostTimesTemp[topic.id] ? getRelativeTime(lastPostTimesTemp[topic.id]) : 'No posts'
                 }));
 
-                setUsersInfo(usersInfoTemp);
                 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
                 // @ts-ignore
                 setTopics(enrichedTopics);
@@ -142,13 +127,13 @@ const TopicList = () => {
             
                 width: 150,
                 renderCell: (params) => {
-                    const authorInfo = usersInfo[params.value as string];
-                    return authorInfo ? (
+                    const { authorName = 'FuNiT member', authorPhotoURL } = params.row as Topic;
+                    return (
                         <Box sx={{ display: 'flex', alignItems: 'center' }}>
-                            <Avatar src={authorInfo.photoURL} alt={authorInfo.displayName} sx={{ width: 24, height: 24, marginRight: 1 }} />
-                            {authorInfo.displayName}
+                            <Avatar src={authorPhotoURL} alt={authorName} sx={{ width: 24, height: 24, marginRight: 1 }} />
+                            {authorName}
                         </Box>
-                    ) : null;
+                    );
                 }
             },
             {

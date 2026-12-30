@@ -11,6 +11,7 @@ import { db } from '../../services/firebase';
 import { addDoc, collection, query, where, onSnapshot, serverTimestamp, Timestamp } from 'firebase/firestore';
 import {  formatDateWithoutYear } from '../../helpers/FormatDate';
 import { useTheme } from '@mui/material/styles';
+import { getAuthor } from '../../helpers/getAuthor';
 
 interface EventReviewProps {
     event: Event;
@@ -57,14 +58,15 @@ const EventReview: React.FC<EventReviewProps> = ({ event }) => {
         if (!signedInUserInfo || !rating || reviewText.length < 10) return;
         setLoading(true);
         try {
+            const { authorName, authorPhotoURL } = await getAuthor(signedInUserInfo.uid);
             const review: Review = {
                 userId: signedInUserInfo.uid,
                 eventId: event.id,
                 text: reviewText,
                 rating: rating,
                 createdAt: serverTimestamp()  as Timestamp, // TypeScript cast
-                userName: signedInUserInfo.displayName,
-                userPhotoURL: signedInUserInfo.photoURL
+                userName: authorName,
+                userPhotoURL: authorPhotoURL
             };
 
             await addDoc(collection(db, 'reviews'), review);

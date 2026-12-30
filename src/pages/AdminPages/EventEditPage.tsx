@@ -29,6 +29,7 @@ import { AdapterDateFns } from '@mui/x-date-pickers/AdapterDateFns';
 import PlacesAutocomplete from '../../helpers/PlacesAutoComplete'; // Import your PlacesAutocomplete component
 import { useLoadScript } from '@react-google-maps/api';
 import { FirebaseError } from 'firebase/app';
+import { uniqueFileName } from '../../helpers/uniqueFileName';
 
 // Age Groups and Category values
 const ageGroups = ['1-3 Years', '4-6 Years', '7-9 Years', '7-12 Years', '10-12 Years', 'All Ages'];
@@ -103,7 +104,7 @@ const EventEditPage = () => {
             if (!file) return;
 
             setIsLoading(true);
-            const fileRef = ref(storage, 'events/' + file.name);
+            const fileRef = ref(storage, 'events/' + uniqueFileName(file));
             await uploadBytes(fileRef, file);
             const newImageUrl = await getDownloadURL(fileRef);
             setEvent((prevEvent) => (prevEvent ? { ...prevEvent, imageUrl: newImageUrl } : null));

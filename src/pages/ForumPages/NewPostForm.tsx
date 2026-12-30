@@ -9,6 +9,8 @@ import useAuth from '../../hooks/useAuth';
 import { useState, useEffect } from 'react';
 import { getDownloadURL, ref, uploadBytes } from 'firebase/storage';
 import { useNavigate, useParams } from 'react-router-dom';
+import { getAuthor } from '../../helpers/getAuthor';
+import { uniqueFileName } from '../../helpers/uniqueFileName';
 
 // Zod schema for Post data validation
 const postSchema = z.object({
@@ -52,11 +54,13 @@ const NewPostForm: React.FC<Props> = () => {
         }
 
         try {
+            if (!signedInUserInfo) throw new Error('You must be logged in to create a post.');
+            const author = await getAuthor(signedInUserInfo.uid);
             let imageUrl = ''; // Initialize imageUrl as an empty string
 
             // Only attempt to upload if a file is selected
             if (selectedImage) {
-                const imageRef = ref(storage, `forumImages/${selectedImage.name}`);
+                const imageRef = ref(storage, `forumImages/${uniqueFileName(selectedImage)}`);
                 const uploadResult = await uploadBytes(imageRef, selectedImage);
                 imageUrl = await getDownloadURL(uploadResult.ref);
             }
@@ -66,15 +70,11 @@ const NewPostForm: React.FC<Props> = () => {
             // Prepare the post data, including imageUrl only if available
             const newPostData = {
                 content: data.content,
-                authorId: signedInUserInfo?.uid,
+                ...author,
                 createdAt: new Date(),
                 updatedAt: new Date(),
                 ...(imageUrl && { imageUrl }) // Spread operator to conditionally add imageUrl property
             };
-
-            console.log('Preparing to create post with the following data:', newPostData);
-            await setDoc(newPostRef, newPostData);
-            // Create the post document with newPostData
 
             await setDoc(newPostRef, newPostData);
             reset();

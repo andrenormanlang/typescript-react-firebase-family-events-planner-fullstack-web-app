@@ -28,7 +28,7 @@ const categoryValues = [
 const ageGroups = ['1-3 Years', '4-6 Years', '7-9 Years', '7-12 Years', '10-12 Years', 'All Ages'];
 
 const fetchUniqueMonths = async (): Promise<string[]> => {
-    const eventsQuery = query(collection(db, 'events'), orderBy('eventDateTime', 'asc'));
+    const eventsQuery = query(collection(db, 'events'), where('isApproved', '==', true), orderBy('eventDateTime', 'asc'));
     const querySnapshot = await getDocs(eventsQuery);
     const monthSet = new Set<string>();
 
